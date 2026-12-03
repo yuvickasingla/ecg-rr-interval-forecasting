@@ -6,21 +6,44 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 
-# Patient data, model checkpoints, and generated outputs
-data/
+# Patient data, checkpoints, and generated outputs are excluded by default
 **/data/
 outputs/
-**/outputs/
 outputs*/
-colab_run_outputs*/
-alternate_project_review/
+alternate_project_review/outputs/
 *.pt
 *.pth
 *.pkl
 *.zip
 
+# Allow only aggregate demo results and example plots required by the app
+!outputs/
+outputs/*
+!outputs/results.csv
+!outputs/lstm_forecast.png
+!outputs/gru_forecast.png
+!outputs/transformer_forecast.png
+!alternate_project_review/
+alternate_project_review/*
+!alternate_project_review/src/
+!alternate_project_review/src/data.py
+!alternate_project_review/src/evaluate.py
+!alternate_project_review/src/experiments.py
+!alternate_project_review/src/hrv.py
+!alternate_project_review/src/losses.py
+!alternate_project_review/src/models.py
+!alternate_project_review/src/train.py
+!alternate_project_review/README.md
+!alternate_project_review/requirements.txt
+!alternate_project_review/outputs/
+alternate_project_review/outputs/*
+!alternate_project_review/outputs/results_h5.csv
+!alternate_project_review/outputs/lstm_h5_w30_noresp_mse_pred_vs_actual.png
+!alternate_project_review/outputs/gru_h5_w30_noresp_mse_pred_vs_actual.png
+!alternate_project_review/outputs/transformer_h5_w30_noresp_mse_pred_vs_actual.png
+
 # Personal reports and generated documents
-deliverables/
+**/deliverables/
 doc_render/
 *.docx
 
@@ -32,3 +55,4 @@ credentials.json
 token.json
 *.pem
 *.key
+

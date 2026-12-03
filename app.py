@@ -32,6 +32,7 @@ with st.sidebar:
     st.header("Project files")
     out = Path(st.text_input("Results folder", "outputs"))
     data_dir = Path(st.text_input("ECG data folder", "data/bidmc"))
+    alt_out = Path(st.text_input("Second implementation results", "alternate_project_review/outputs"))
 
 
 @st.cache_data
@@ -106,7 +107,7 @@ def result_table(root, horizon):
     return frame.drop_duplicates("Model", keep="last")
 
 
-pages = st.tabs(["Project overview", "Explore a forecast", "Results & method"])
+pages = st.tabs(["Project overview", "Explore a forecast", "Results & method", "Compare implementations"])
 
 with pages[0]:
     st.subheader("The question")
@@ -278,3 +279,54 @@ with pages[2]:
                 st.image(str(path), use_container_width=True)
             else:
                 st.caption(f"{label}: no saved figure found.")
+
+with pages[3]:
+    st.subheader("Two implementations of the same forecasting task")
+    st.write("The project contains two separately developed pipelines. This page compares their saved five-step scores and shows one saved forecast plot from each. It reads summary files and figures only; each implementation's checkpoints use a different format and are not loaded together.")
+    st.warning("Treat the scores as descriptive, not as a controlled head-to-head test. The implementations use different patient splits and differ in preprocessing and evaluation details.")
+
+    first = result_table(out, 5)
+    second = result_table(alt_out, 5)
+    if not first.empty and not second.empty:
+        first = first.rename(columns={"MAE (ms)": "First MAE (ms)", "RMSE (ms)": "First RMSE (ms)"})
+        second = second.rename(columns={"MAE (ms)": "Second MAE (ms)", "RMSE (ms)": "Second RMSE (ms)"})
+        joined = first.merge(second, on="Model", how="outer")
+        display_order = ["LSTM", "GRU", "Transformer", "Last observed beat", "Moving average", "ARIMA"]
+        joined["_order"] = joined["Model"].map({name: i for i, name in enumerate(display_order)}).fillna(len(display_order))
+        joined = joined.sort_values("_order").drop(columns="_order")
+        st.markdown("#### Saved H5 results")
+        st.caption("Both result files use a 30-beat input window and a five-beat forecast horizon. Units are milliseconds.")
+        st.dataframe(joined.round(2), hide_index=True, use_container_width=True)
+    else:
+        st.info("Could not find both H5 result tables. Check the results-folder paths in the sidebar. Expected files: outputs/results.csv and alternate_project_review/outputs/results_h5.csv.")
+
+    model_for_plot = st.selectbox("Model for saved plot examples", ["lstm", "gru", "transformer"],
+                                  index=1, format_func=str.upper, key="compare_plot_model")
+    first_plot = out / f"{model_for_plot}_forecast.png"
+    second_plot = alt_out / f"{model_for_plot}_h5_w30_noresp_mse_pred_vs_actual.png"
+    left, right = st.columns(2)
+    with left:
+        st.markdown("#### First implementation")
+        if first_plot.exists():
+            st.image(str(first_plot), use_container_width=True)
+        else:
+            st.caption("No saved forecast figure found in the first results folder.")
+    with right:
+        st.markdown("#### Second implementation")
+        if second_plot.exists():
+            st.image(str(second_plot), use_container_width=True)
+        else:
+            st.caption("No saved H5 prediction figure found in the second results folder.")
+    st.caption("These are illustrative plots from separate saved evaluation runs; they do not show the same held-out patients or a point-by-point matched comparison.")
+
+    st.markdown("#### What differs in the code")
+    differences = pd.DataFrame([
+        ("Code and checkpoints", "Main files are in src/. Checkpoint keys are read by the main app.", "Separate src/ folder in alternate_project_review/. Checkpoint format differs; this page reads its CSVs and saved plots only."),
+        ("R-peak detection", "Uses NeuroKit2 ECG peak detection.", "Checks for .atr/.qrs/.beat annotation files, then falls back to NeuroKit2. BIDMC breath labels are not R-peak labels."),
+        ("RR cleaning", "0.3–2.0 s range and centered 11-interval median rule; flagged values interpolated.", "Similar range and local-median checks; interpolation is performed using beat-time anchors."),
+        ("Transformer readout", "Uses the encoded representation at the final input position.", "Mean-pools encoded positions across the input window before forecasting."),
+        ("Fixed split sizes", "37 train, 8 validation, 8 test patients in the saved run.", "The split code rounds upward for train and validation; with 53 patients this gives 38 train, 8 validation, 7 test."),
+        ("Saved evaluation coverage", "H5 comparison includes neural models and persistence, moving average, and ARIMA.", "Saved fixed-split CSVs cover H1, H5, and H10; the H5 table includes persistence and moving average."),
+    ], columns=["Area", "First implementation", "Second implementation"])
+    st.dataframe(differences, hide_index=True, use_container_width=True)
+    st.caption("The comparison shows two implementations of the same project question; it does not combine their models or claim one is definitively better.")
