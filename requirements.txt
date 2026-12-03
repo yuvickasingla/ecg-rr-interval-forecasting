@@ -1,0 +1,12 @@
+wfdb
+neurokit2
+numpy
+pandas
+scipy
+scikit-learn
+statsmodels
+matplotlib
+plotly
+torch
+streamlit
+jupyter
